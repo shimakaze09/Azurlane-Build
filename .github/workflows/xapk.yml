@@ -21,12 +21,12 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
       - name: Setup Java JDK
         uses: actions/setup-java@v4
         with:
           java-version: "18"
-          distribution: "adopt"
+          distribution: "temurin"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Install build-tools
         run: |
           yes | sdkmanager --install "build-tools;35.0.0"
-      
+
       - name: Build APK
         run: |
           chmod +x merge_build.sh
@@ -43,14 +43,29 @@ jobs:
       - name: Generate Release Notes
         run: |
           cp RELEASE_NOTES.md current_release.md
-          
           echo "" >> current_release.md
-      
+
       - name: Release and Upload Assets
-        uses: ncipollo/release-action@v1
-        with:
-          tag: "${{ env.JMBQ_VERSION }}-XAPK"
-          name: "AzurLane JMBQ ${{ env.JMBQ_VERSION }} Build XAPK"
-          artifacts: "${{ github.event.inputs.region }}-V.${{ env.VERSION }}.7z.*"
-          allowUpdates: true
-          bodyFile: "current_release.md"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${JMBQ_VERSION}-XAPK"
+          TITLE="AzurLane JMBQ ${JMBQ_VERSION} Build XAPK"
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" --title "${TITLE}" --notes-file current_release.md
+            sleep 5
+          else
+            gh release edit "${TAG}" --title "${TITLE}" --notes-file current_release.md
+          fi
+          for f in "${{ github.event.inputs.region }}-V.${VERSION}.7z."*; do
+            echo "Uploading $f ($(du -h "$f" | cut -f1))..."
+            for attempt in 1 2 3; do
+              if gh release upload "${TAG}" "$f" --clobber; then
+                echo "Uploaded $f successfully."
+                break
+              fi
+              echo "Upload failed for $f (attempt $attempt/3), retrying in 10s..."
+              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              sleep 10
+            done
+          done
