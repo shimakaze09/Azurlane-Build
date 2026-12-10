@@ -532,7 +532,7 @@ CREATE_SPLIT_ARCHIVES() {
         exit 1
     fi
     echo "正在压缩 ${FINAL_FILE}"
-    7z a -v800M "${GAME_SERVER}-V.${GAME_VERSION}.7z" "${FINAL_FILE}" || {
+    7z a -mx=0 -v800M "${GAME_SERVER}-V.${GAME_VERSION}.7z" "${FINAL_FILE}" || {
         echo "错误: 7z 压缩失败！"
         exit 1
     }

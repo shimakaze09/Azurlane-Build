@@ -45,27 +45,38 @@ jobs:
           cp RELEASE_NOTES.md current_release.md
           echo "" >> current_release.md
 
-      - name: Release and Upload Assets
+      - name: Upload Release Assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${JMBQ_VERSION}-XAPK"
           TITLE="AzurLane JMBQ ${JMBQ_VERSION} Build XAPK"
           if ! gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release create "${TAG}" --title "${TITLE}" --notes-file current_release.md
-            sleep 5
-          else
-            gh release edit "${TAG}" --title "${TITLE}" --notes-file current_release.md
+            gh release create "${TAG}" --title "${TITLE}" --notes "AzurLane ${JMBQ_VERSION} XAPK build" || true
+            sleep 3
           fi
+          UPLOAD_OK=1
           for f in "${{ github.event.inputs.region }}-V.${VERSION}.7z."*; do
-            echo "Uploading $f ($(du -h "$f" | cut -f1))..."
+            echo "Uploading $f ($(du -h "$f" | cut -f1)) to release ${TAG}..."
+            FILE_OK=0
             for attempt in 1 2 3; do
               if gh release upload "${TAG}" "$f" --clobber; then
                 echo "Uploaded $f successfully."
+                FILE_OK=1
                 break
               fi
-              echo "Upload failed for $f (attempt $attempt/3), retrying in 10s..."
-              if [ "$attempt" -eq 3 ]; then exit 1; fi
+              echo "Release upload failed for $f (attempt $attempt/3), retrying in 10s..."
               sleep 10
             done
+            if [ "$FILE_OK" -ne 1 ]; then UPLOAD_OK=0; fi
           done
+          echo "RELEASE_UPLOAD_OK=${UPLOAD_OK}" >> "$GITHUB_ENV"
+
+      - name: Upload Backup Actions Artifact
+        if: env.RELEASE_UPLOAD_OK != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: "${{ github.event.inputs.region }}-V.${{ env.VERSION }}-xapk"
+          path: "${{ github.event.inputs.region }}-V.${{ env.VERSION }}.7z.*"
+          compression-level: 0
+          retention-days: 3
