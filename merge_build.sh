@@ -193,7 +193,12 @@ DOWNLOAD_APK() {
         APK_FILENAME="${GAME_SERVER}.apk"
         echo "正在下载APK..."
         # 部分渠道 CDN（如应用宝）会按 User-Agent 返回反爬页面，需伪装成浏览器
-        curl -L -A "${CURL_UA}" -o "${DOWNLOAD_DIR}/${APK_FILENAME}" "${APK_URL}"
+        # filebin 需要 curl 原生 UA 才会 302 到真实文件；其余渠道 CDN 需伪装浏览器
+        if echo "${APK_URL}" | grep -q "filebin"; then
+            curl -L -f -o "${DOWNLOAD_DIR}/${APK_FILENAME}" "${APK_URL}"
+        else
+            curl -L -f -A "${CURL_UA}" -o "${DOWNLOAD_DIR}/${APK_FILENAME}" "${APK_URL}"
+        fi
         if [ $? -ne 0 ]; then
             echo "APK下载失败"
             exit 1
