@@ -8,6 +8,9 @@ GAME_SERVER=$1
 APK_URL=$2
 BUILD_TYPE="APK" # 默认构建类型
 
+# 部分渠道 CDN 会按 UA 拦截裸 curl，统一下载时伪装浏览器
+CURL_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 # 检查参数
 CHECK_PARAM() {
     if [ -z "${GAME_SERVER}" ]; then
@@ -189,7 +192,8 @@ DOWNLOAD_APK() {
         # 普通APK模式下载逻辑
         APK_FILENAME="${GAME_SERVER}.apk"
         echo "正在下载APK..."
-        curl -L -o "${DOWNLOAD_DIR}/${APK_FILENAME}" "${APK_URL}"
+        # 部分渠道 CDN（如应用宝）会按 User-Agent 返回反爬页面，需伪装成浏览器
+        curl -L -A "${CURL_UA}" -o "${DOWNLOAD_DIR}/${APK_FILENAME}" "${APK_URL}"
         if [ $? -ne 0 ]; then
             echo "APK下载失败"
             exit 1
