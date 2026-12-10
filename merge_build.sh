@@ -353,13 +353,15 @@ INJECT_MT_PROVIDER() {
         return 1
     fi
     
-    if [ -d "${TARGET_DIR}/smali_classes2" ]; then
-        cp -r "MTDataFilesProvider/bin" "${TARGET_DIR}/smali_classes2/"
-        echo "Smali 文件成功拷贝至 smali_classes2 (规避 64K 限制)"
-    else 
-        cp -r "MTDataFilesProvider/bin" "${TARGET_DIR}/smali_classes3/"
-        echo "Smali 文件成功拷贝至 smali_classes3 (规避 64K 限制)"
-    fi
+    # Pick a fresh smali_classesN directory so existing dex files never overflow the 64K limit
+    local NEXT_DEX=2
+    while [ -d "${TARGET_DIR}/smali_classes${NEXT_DEX}" ]; do
+        NEXT_DEX=$((NEXT_DEX + 1))
+    done
+    local TARGET_SMALI_DIR="smali_classes${NEXT_DEX}"
+    mkdir -p "${TARGET_DIR}/${TARGET_SMALI_DIR}"
+    cp -r "MTDataFilesProvider/bin" "${TARGET_DIR}/${TARGET_SMALI_DIR}/"
+    echo "Smali 文件成功拷贝至 ${TARGET_SMALI_DIR} (规避 64K 限制)"
     
     # 3. 修改 AndroidManifest.xml
     if grep -q "MTDataFilesProvider" "${MANIFEST_FILE}"; then
